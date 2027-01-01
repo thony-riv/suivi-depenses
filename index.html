@@ -120,9 +120,10 @@
           <summary style="font-size:12px; cursor:pointer;">Texte lu par l'OCR (pour vérification)</summary>
           <pre id="ocrText" style="white-space:pre-wrap; font-size:11px; max-height:220px; overflow:auto; background:#fff; border:1px solid var(--border); border-radius:6px; padding:8px;"></pre>
         </details>
+        <div style="font-size:11px; margin-top:6px; color:var(--muted);">Version appli : <span id="appVersion">?</span></div>
       </div>
       <label for="fDate">Date</label>
-      <input type="date" id="fDate" />
+      <input type="text" id="fDate" placeholder="JJ/MM/AAAA" inputmode="numeric" />
       <label for="fCategory">Catégorie</label>
       <select id="fCategory"></select>
       <div class="grid2">
@@ -199,6 +200,15 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const eurFmt=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
 const numFmt=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+const APP_VERSION='2027-01-01.v4';
+function isoToFr(iso){ if(!iso) return ''; const p=String(iso).split('-'); return p.length===3?(p[2]+'/'+p[1]+'/'+p[0]):String(iso); }
+function frToIso(v){
+  const s=String(v||'').trim();
+  let m=s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+  if(m){ const d=+m[1],mo=+m[2]; if(mo>=1&&mo<=12&&d>=1&&d<=31) return m[3]+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  return null;
+}
 
 function defaultState(){
   const p={id:uid(),name:'Mon projet',currency:'EUR',categories:DEFAULT_CATS.slice()};
@@ -359,7 +369,7 @@ function renderList(){
     const p=state.projects.find(pp=>pp.id===e.projectId);
     return '<div class="exp">'+
       '<div class="main"><div><span class="amt">'+numFmt.format(e.amount)+' '+esc(e.currency)+'</span> <span class="badge '+(e.status==='pending'?'badge-pending':'badge-valid')+'">'+(e.status==='pending'?'À VALIDER':'validée')+'</span></div>'+
-      '<div class="sub">'+esc(e.date)+' · '+esc(e.category)+' · '+(p?esc(p.name):'')+' → <b>'+eurFmt.format(eurOf(e))+'</b>'+(e.note?'<br>'+esc(e.note):'')+'</div></div>'+
+      '<div class="sub">'+esc(isoToFr(e.date))+' · '+esc(e.category)+' · '+(p?esc(p.name):'')+' → <b>'+eurFmt.format(eurOf(e))+'</b>'+(e.note?'<br>'+esc(e.note):'')+'</div></div>'+
       '<div class="actions">'+
       (e.status==='pending'?'<button class="btn btn-green btn-small" data-act="valid" data-id="'+e.id+'">✓ Valider</button>':'')+
       '<button class="btn btn-gray btn-small" data-act="edit" data-id="'+e.id+'">✏️</button>'+
@@ -370,6 +380,7 @@ function renderList(){
 
 function renderAll(){
   fillProjectSelects(); fillCurrencySelect(); fillCategorySelect();
+  const av=$('appVersion'); if(av) av.textContent=APP_VERSION;
   renderSummary(); renderList(); resetForm();
 }
 
@@ -379,7 +390,7 @@ function resetForm(){
   $('formTitle').textContent='Ajouter une dépense';
   $('btnSave').textContent='Ajouter la dépense';
   $('btnCancelEdit').classList.add('hidden');
-  $('fDate').value=todayISO();
+  $('fDate').value=isoToFr(todayISO());
   fillCategorySelect();
   $('fCurrency').value=activeProject().currency||'EUR';
   $('fAmount').value=''; $('fRate').value=''; $('fNote').value='';
@@ -391,7 +402,7 @@ function updateEurPreview(){
   $('eurPreview').textContent=eurFmt.format(a*r);
 }
 async function refreshRate(){
-  const cur=$('fCurrency').value, d=$('fDate').value||todayISO();
+  const cur=$('fCurrency').value, d=frToIso($('fDate').value)||todayISO();
   if(cur==='EUR'){ $('fRate').value='1'; updateEurPreview(); return; }
   $('fRate').placeholder='chargement…';
   const res=await fetchRate(cur,d);
@@ -405,13 +416,14 @@ async function refreshRate(){
   updateEurPreview();
 }
 function saveExpense(){
+  if(!frToIso($('fDate').value)){ alert('Date invalide : utilise le format JJ/MM/AAAA (ex : 02/01/2027).'); return; }
   const amount=parseFloat(String($('fAmount').value).replace(',','.'));
   if(!isFinite(amount)||amount<=0){ alert('Saisis un montant valide.'); return; }
   const rate=parseFloat(String($('fRate').value).replace(',','.'));
   if(!isFinite(rate)||rate<=0){ alert('Taux de conversion invalide (renseigne-le manuellement si besoin).'); return; }
   const data={
     projectId:state.activeProjectId,
-    date:$('fDate').value||todayISO(),
+    date:frToIso($('fDate').value)||todayISO(),
     category:$('fCategory').value||'Autre',
     amount:amount, currency:$('fCurrency').value, rate:rate,
     note:$('fNote').value.trim(),
@@ -540,7 +552,7 @@ async function handleScanFile(file){
     }
     const dbg=$('ocrDebug'); if(dbg){ $('ocrText').textContent=text; dbg.classList.remove('hidden'); }
     const p=activeProject();
-    if(parsed.date) $('fDate').value=parsed.date;
+    if(parsed.date) $('fDate').value=isoToFr(parsed.date);
     if(parsed.amount!=null) $('fAmount').value=String(parsed.amount).replace('.',',');
     if(parsed.currency) $('fCurrency').value=parsed.currency;
     else $('fCurrency').value=p.currency||'EUR';
@@ -550,7 +562,7 @@ async function handleScanFile(file){
     const rate=parseFloat(String($('fRate').value).replace(',','.'))||0;
     const amount=parseFloat(String($('fAmount').value).replace(',','.'))||0;
     if(amount>0){
-      state.expenses.unshift({id:uid(),projectId:p.id,date:$('fDate').value,category:$('fCategory').value||'Autre',
+      state.expenses.unshift({id:uid(),projectId:p.id,date:frToIso($('fDate').value)||todayISO(),category:$('fCategory').value||'Autre',
         amount:amount,currency:$('fCurrency').value,rate:rate,note:'(scan ticket — à vérifier)',status:'pending',createdAt:Date.now()});
       save(); renderSummary(); renderList();
       st.className='status-msg ok';
@@ -623,7 +635,7 @@ $('expList').addEventListener('click',e=>{
     $('formTitle').textContent='Modifier la dépense';
     $('btnSave').textContent='Enregistrer';
     $('btnCancelEdit').classList.remove('hidden');
-    $('fDate').value=ex.date; fillCategorySelect();
+    $('fDate').value=isoToFr(ex.date); fillCategorySelect();
     try{$('fCategory').value=ex.category;}catch(err){}
     $('fAmount').value=String(ex.amount).replace('.',',');
     $('fCurrency').value=ex.currency; $('fRate').value=ex.rate; $('fNote').value=ex.note;
