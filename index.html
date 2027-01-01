@@ -116,6 +116,10 @@
         <input type="file" id="scanInput" accept="image/*" capture="environment" class="hidden" />
         <button class="btn btn-scan" id="btnScan" style="margin-top:0;">Scanner un ticket</button>
         <div class="status-msg info" id="scanStatus"></div>
+        <details id="ocrDebug" class="hidden" style="margin-top:8px; text-align:left;">
+          <summary style="font-size:12px; cursor:pointer;">Texte lu par l'OCR (pour vérification)</summary>
+          <pre id="ocrText" style="white-space:pre-wrap; font-size:11px; max-height:220px; overflow:auto; background:#fff; border:1px solid var(--border); border-radius:6px; padding:8px;"></pre>
+        </details>
       </div>
       <label for="fDate">Date</label>
       <input type="date" id="fDate" />
@@ -213,9 +217,9 @@ function saveCacheRates(){} // placeholder no-op
 
 /* ---------- Taux de change (API Frankfurter, gratuite) ---------- */
 async function fetchRate(cur,dateISO){
-  if(!cur||cur==='EUR') return 1;
+  if(!cur||cur==='EUR') return {v:1,source:'fixe'};
   const key=cur+'|'+dateISO;
-  if(rateCache[key]!=null) return rateCache[key];
+  if(rateCache[key]!=null) return {v:rateCache[key],source:'cache'};
   const urls=['https://api.frankfurter.app/'+dateISO+'?from='+cur+'&to=EUR',
               'https://api.frankfurter.app/latest?from='+cur+'&to=EUR'];
   for(const u of urls){
@@ -223,10 +227,24 @@ async function fetchRate(cur,dateISO){
       const r=await fetch(u); if(!r.ok) continue;
       const j=await r.json();
       const v=j&&j.rates&&j.rates.EUR;
-      if(typeof v==='number'&&v>0){rateCache[key]=v;saveCache();return v;}
+      if(typeof v==='number'&&v>0){rateCache[key]=v;saveCache();return {v:v,source:'frankfurter'};}
     }catch(e){}
   }
-  return null;
+  // Second service, large couverture de devises (MAD, AED, TND, XOF...), taux du jour
+  try{
+    const r=await fetch('https://open.er-api.com/v6/latest/'+cur);
+    if(r.ok){
+      const j=await r.json();
+      const v=j&&j.rates&&j.rates.EUR;
+      if(typeof v==='number'&&v>0){rateCache[key]=v;saveCache();return {v:v,source:'er-api'};}
+    }
+  }catch(e){}
+  // Diagnostic : devise non couverte ou vraie panne réseau ?
+  try{
+    const r=await fetch('https://open.er-api.com/v6/latest/EUR');
+    if(r.ok) return {v:null,reason:'unsupported'};
+  }catch(e){}
+  return {v:null,reason:'network'};
 }
 
 /* ---------- OCR (Tesseract.js chargé à la demande) ---------- */
@@ -244,7 +262,7 @@ function loadTesseract(){
   return tesseractLoading;
 }
 function parseNum(s){
-  s=String(s).replace(/[ \u00A0]/g,'');
+  s=String(s).replace(/[ \u00A0\u202F]/g,'');
   if(s.indexOf(',')>-1&&s.indexOf('.')>-1){ s=s.replace(/\./g,'').replace(',','.'); }
   else if(s.indexOf(',')>-1){ s=s.replace(',','.'); }
   return parseFloat(s);
@@ -258,6 +276,12 @@ function parseReceipt(text){
     if(mo>=1&&mo<=12&&d>=1&&d<=31) res.date=y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');
   }
   if(!res.date){ m=text.match(/(\d{4})-(\d{2})-(\d{2})/); if(m) res.date=m[0]; }
+  if(!res.date){
+    // Dates en toutes lettres : « 02 janvier 2027 », « 2 janvier 2027 », « 02 January 2027 »
+    const mois={janvier:1,'février':2,fevrier:2,mars:3,avril:4,mai:5,juin:6,juillet:7,'août':8,aout:8,septembre:9,octobre:10,novembre:11,'décembre':12,decembre:12,january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
+    const m2=text.match(/(\d{1,2})(?:er)?\s+([a-zàâäéèêëîïôöùûüç]+)\s+(\d{4})/i);
+    if(m2){ const mo=mois[m2[2].toLowerCase()]; if(mo){ res.date=m2[3]+'-'+String(mo).padStart(2,'0')+'-'+String(m2[1]).padStart(2,'0'); } }
+  }
   const curMap=[['€','EUR'],['EUR','EUR'],['CHF','CHF'],['£','GBP'],['GBP','GBP'],['USD','USD'],['$','USD'],
     ['JPY','JPY'],['¥','JPY'],['zł','PLN'],['PLN','PLN'],['Kč','CZK'],['CZK','CZK'],['Ft','HUF'],['HUF','HUF'],
     ['lei','RON'],['RON','RON'],['лв','BGN'],['BGN','BGN'],['₺','TRY'],['TRY','TRY'],['₹','INR'],['INR','INR'],
@@ -267,11 +291,11 @@ function parseReceipt(text){
   const lines=text.split(/\r?\n/);
   const totalLines=lines.filter(l=>/total|ttc|montant|net à payer|net a payer|a payer|amount due|balance/i.test(l));
   const candidates=totalLines.length?totalLines:lines;
-  const numRe=/(\d{1,3}(?:[ \u00A0]\d{3})+[.,]\d{2}|\d+[.,]\d{2})/g;
+  const numRe=/(\d{1,3}(?:[ \u00A0\u202F]\d{3})+[.,]\d{2}|\d+[.,]\d{2})/g;
   let best=null, mm;
   for(const l of candidates){ numRe.lastIndex=0; while((mm=numRe.exec(l))){ best=mm[1]; } }
   if(best==null){
-    const re2=/(\d{1,3}(?:[ \u00A0]\d{3})+[.,]\d{2}|\d+[.,]\d{2}|\d{2,})/g; let max=0, am;
+    const re2=/(\d{1,3}(?:[ \u00A0\u202F]\d{3})+[.,]\d{2}|\d+[.,]\d{2}|\d{2,})/g; let max=0, am;
     while((am=re2.exec(text))){ const v=parseNum(am[1]); if(v>max){max=v;best=am[1];} }
   }
   if(best!=null) res.amount=parseNum(best);
@@ -367,9 +391,14 @@ async function refreshRate(){
   const cur=$('fCurrency').value, d=$('fDate').value||todayISO();
   if(cur==='EUR'){ $('fRate').value='1'; updateEurPreview(); return; }
   $('fRate').placeholder='chargement…';
-  const v=await fetchRate(cur,d);
-  if(v!=null){ $('fRate').value=v; }
-  else { $('fRate').value=''; $('fRate').placeholder='taux manuel requis (hors ligne)'; }
+  const res=await fetchRate(cur,d);
+  if(res.v!=null){ $('fRate').value=res.v; $('fRate').placeholder=''; }
+  else {
+    $('fRate').value='';
+    $('fRate').placeholder= res.reason==='unsupported'
+      ? 'devise non couverte en ligne : taux manuel requis'
+      : 'connexion impossible : taux manuel requis';
+  }
   updateEurPreview();
 }
 function saveExpense(){
@@ -454,15 +483,59 @@ function importJSON(file){
 }
 
 /* ---------- Scan ticket ---------- */
+// Prétraitement de l'image pour l'OCR : niveaux de gris, contraste, inversion automatique
+// (utile pour du texte clair sur fond sombre, ex. bandeau rouge d'une facture).
+// forceInvert : true = inverser, false = ne pas inverser, undefined = automatique.
+function preprocessImage(file,forceInvert){
+  return new Promise((resolve)=>{
+    const img=new Image();
+    const url=URL.createObjectURL(file);
+    img.onload=()=>{
+      try{
+        const max=2000;
+        const scale=Math.min(1,max/Math.max(img.width,img.height));
+        const w=Math.max(1,Math.round(img.width*scale)), h=Math.max(1,Math.round(img.height*scale));
+        const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+        const ctx=cv.getContext('2d'); ctx.drawImage(img,0,0,w,h);
+        const data=ctx.getImageData(0,0,w,h); const px=data.data;
+        let sum=0; const n=w*h;
+        for(let i=0;i<px.length;i+=4){ sum+=(px[i]+px[i+1]+px[i+2])/3; }
+        const mean=sum/n;
+        const invert= forceInvert===true ? true : (forceInvert===false ? false : mean<140);
+        for(let i=0;i<px.length;i+=4){
+          let g=(px[i]+px[i+1]+px[i+2])/3;
+          g=Math.max(0,Math.min(255,(g-128)*1.4+128));
+          if(invert) g=255-g;
+          px[i]=px[i+1]=px[i+2]=g;
+        }
+        ctx.putImageData(data,0,0);
+        cv.toBlob(b=>{ URL.revokeObjectURL(url); resolve(b||file); },'image/png');
+      }catch(e){ URL.revokeObjectURL(url); resolve(file); }
+    };
+    img.onerror=()=>{ URL.revokeObjectURL(url); resolve(file); };
+    img.src=url;
+  });
+}
 async function handleScanFile(file){
   const st=$('scanStatus');
   st.className='status-msg info'; st.textContent='Analyse du ticket en cours… (chargement du moteur OCR)';
   try{
     await loadTesseract();
     st.textContent='Analyse du ticket en cours…';
-    const res=await Tesseract.recognize(file,'fra+eng',{logger:m=>{ if(m.status==='recognizing text'&&typeof m.progress==='number'){ st.textContent='Analyse… '+Math.round(m.progress*100)+'%'; } }});
-    const text=res.data.text;
-    const parsed=parseReceipt(text);
+    const logger=m=>{ if(m.status==='recognizing text'&&typeof m.progress==='number'){ st.textContent='Analyse… '+Math.round(m.progress*100)+'%'; } };
+    const prepared=await preprocessImage(file);
+    const res=await Tesseract.recognize(prepared,'fra+eng',{logger:logger});
+    let text=res.data.text;
+    let parsed=parseReceipt(text);
+    if(parsed.amount==null){
+      // Seconde passe avec image inversée (texte clair sur fond sombre)
+      st.textContent='Seconde passe OCR (image inversée)…';
+      const inv=await preprocessImage(file,true);
+      const res2=await Tesseract.recognize(inv,'fra+eng',{logger:logger});
+      const parsed2=parseReceipt(res2.data.text);
+      if(parsed2.amount!=null){ parsed=parsed2; text=res2.data.text; }
+    }
+    const dbg=$('ocrDebug'); if(dbg){ $('ocrText').textContent=text; dbg.classList.remove('hidden'); }
     const p=activeProject();
     if(parsed.date) $('fDate').value=parsed.date;
     if(parsed.amount!=null) $('fAmount').value=String(parsed.amount).replace('.',',');
