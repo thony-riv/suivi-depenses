@@ -200,7 +200,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const eurFmt=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
 const numFmt=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
-const APP_VERSION='2027-01-01.v5';
+const APP_VERSION='2027-01-01.v6';
 function isoToFr(iso){ if(!iso) return ''; const p=String(iso).split('-'); return p.length===3?(p[2]+'/'+p[1]+'/'+p[0]):String(iso); }
 function frToIso(v){
   const s=String(v||'').trim();
@@ -468,14 +468,19 @@ function exportCSV(){
 }
 
 /* ---------- Sauvegarde / restauration JSON ---------- */
+function stampHorodatage(){
+  const d=new Date();
+  const p=n=>String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'-'+p(d.getHours())+'-'+p(d.getMinutes());
+}
 function exportJSON(){
   const blob=new Blob([JSON.stringify({app:'suivi-depenses',version:1,exportedAt:new Date().toISOString(),data:state},null,2)],{type:'application/json'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
-  a.download='suivi-depenses_backup_'+todayISO()+'.json';
+  a.download='suivi-depenses_'+stampHorodatage()+'.json';
   document.body.appendChild(a); a.click(); a.remove();
   const st=$('backupStatus'); st.className='status-msg ok';
-  st.textContent='✓ Sauvegarde téléchargée. Dépose-la dans ton OneDrive pour la retrouver sur tes autres appareils.';
+  st.textContent='✓ Sauvegarde téléchargée (suivi-depenses_yyyy-mm-dd-hh-mm.json). Dépose-la dans ton dossier Google Drive synchronisé pour la retrouver sur tes autres appareils.';
 }
 function importJSON(file){
   const reader=new FileReader();
