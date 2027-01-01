@@ -200,7 +200,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const eurFmt=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
 const numFmt=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
-const APP_VERSION='2027-01-01.v4';
+const APP_VERSION='2027-01-01.v5';
 function isoToFr(iso){ if(!iso) return ''; const p=String(iso).split('-'); return p.length===3?(p[2]+'/'+p[1]+'/'+p[0]):String(iso); }
 function frToIso(v){
   const s=String(v||'').trim();
@@ -553,7 +553,8 @@ async function handleScanFile(file){
     const dbg=$('ocrDebug'); if(dbg){ $('ocrText').textContent=text; dbg.classList.remove('hidden'); }
     const p=activeProject();
     if(parsed.date) $('fDate').value=isoToFr(parsed.date);
-    if(parsed.amount!=null) $('fAmount').value=String(parsed.amount).replace('.',',');
+    // Champ type="number" : la valeur DOIT être affectée avec un point, sinon le navigateur la vide.
+    if(parsed.amount!=null) $('fAmount').value=String(parsed.amount);
     if(parsed.currency) $('fCurrency').value=parsed.currency;
     else $('fCurrency').value=p.currency||'EUR';
     await refreshRate();
@@ -637,7 +638,7 @@ $('expList').addEventListener('click',e=>{
     $('btnCancelEdit').classList.remove('hidden');
     $('fDate').value=isoToFr(ex.date); fillCategorySelect();
     try{$('fCategory').value=ex.category;}catch(err){}
-    $('fAmount').value=String(ex.amount).replace('.',',');
+    $('fAmount').value=String(ex.amount);
     $('fCurrency').value=ex.currency; $('fRate').value=ex.rate; $('fNote').value=ex.note;
     updateEurPreview(); switchTab('nouvelle');
   }
