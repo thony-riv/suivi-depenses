@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#4f46e5" />
+<title>Suivi de dépenses</title>
+<style>
+  :root{
+    --primary:#4f46e5; --primary-dark:#4338ca; --bg:#f1f5f9; --card:#ffffff;
+    --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --amber:#f59e0b; --green:#16a34a; --red:#dc2626;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); font-size:15px;}
+  header{background:var(--primary); color:#fff; padding:12px 14px; position:sticky; top:0; z-index:20; box-shadow:0 2px 8px rgba(0,0,0,.15);}
+  header .row{display:flex; align-items:center; gap:8px;}
+  header h1{font-size:17px; margin:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  header select{background:rgba(255,255,255,.15); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:8px; padding:6px 8px; font-size:13px; max-width:45vw;}
+  header select option{color:#0f172a;}
+  .iconbtn{background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.35); color:#fff; border-radius:8px; padding:6px 10px; font-size:14px; cursor:pointer;}
+  nav{display:flex; background:var(--card); border-bottom:1px solid var(--border); position:sticky; top:52px; z-index:15;}
+  nav button{flex:1; padding:11px 4px; border:none; background:none; font-size:13px; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent;}
+  nav button.active{color:var(--primary); border-bottom-color:var(--primary); font-weight:600;}
+  main{padding:12px; max-width:640px; margin:0 auto 80px;}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(15,23,42,.05);}
+  .card h2{margin:0 0 10px; font-size:15px;}
+  label{display:block; font-size:12px; color:var(--muted); margin:8px 0 3px; font-weight:600;}
+  input,select,textarea{width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; font-size:15px; background:#fff; color:var(--text); font-family:inherit;}
+  textarea{resize:vertical; min-height:44px;}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .btn{display:inline-block; border:none; border-radius:8px; padding:11px 16px; font-size:15px; font-weight:600; cursor:pointer; text-align:center;}
+  .btn-primary{background:var(--primary); color:#fff; width:100%; margin-top:12px;}
+  .btn-primary:active{background:var(--primary-dark);}
+  .btn-secondary{background:#e0e7ff; color:var(--primary-dark); width:100%; margin-top:8px;}
+  .btn-scan{background:#0ea5e9; color:#fff; width:100%; margin-top:10px;}
+  .btn-small{padding:6px 10px; font-size:12px; border-radius:6px; width:auto; margin:2px 2px 0 0;}
+  .btn-green{background:#dcfce7; color:var(--green);}
+  .btn-gray{background:#f1f5f9; color:var(--muted);}
+  .btn-red{background:#fee2e2; color:var(--red);}
+  .eur-preview{font-size:20px; font-weight:700; color:var(--primary); margin-top:10px; text-align:right;}
+  .status-msg{font-size:12px; margin-top:8px; min-height:16px;}
+  .ok{color:var(--green);} .err{color:var(--red);} .info{color:var(--muted);}
+  .badge{display:inline-block; font-size:11px; font-weight:700; padding:2px 8px; border-radius:20px; vertical-align:middle;}
+  .badge-pending{background:#fef3c7; color:#b45309;}
+  .badge-valid{background:#dcfce7; color:var(--green);}
+  .stat-row{display:flex; gap:10px;}
+  .stat{flex:1; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; text-align:center;}
+  .stat .v{font-size:18px; font-weight:700; color:var(--primary);}
+  .stat .l{font-size:11px; color:var(--muted); margin-top:2px;}
+  .bar-row{display:flex; align-items:center; gap:8px; margin:6px 0; font-size:13px;}
+  .bar-row .cat{width:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .bar-row .bar{flex:1; background:#e2e8f0; border-radius:6px; height:14px; overflow:hidden;}
+  .bar-row .fill{height:100%; background:var(--primary); border-radius:6px;}
+  .bar-row .val{width:90px; text-align:right; font-weight:600; font-size:12px;}
+  .exp{display:flex; align-items:flex-start; gap:8px; padding:10px 0; border-bottom:1px solid var(--border);}
+  .exp:last-child{border-bottom:none;}
+  .exp .main{flex:1; min-width:0;}
+  .exp .amt{font-weight:700; white-space:nowrap;}
+  .exp .sub{font-size:12px; color:var(--muted); margin-top:2px;}
+  .exp .actions{display:flex; flex-direction:column; gap:4px;}
+  .chip{display:inline-block; background:#eef2ff; color:var(--primary-dark); border-radius:20px; padding:2px 10px; font-size:11px; font-weight:600; margin:2px 2px 0 0;}
+  .chip .x{cursor:pointer; margin-left:5px; font-weight:700;}
+  .modal-bg{position:fixed; inset:0; background:rgba(15,23,42,.5); z-index:50; display:none; align-items:flex-end;}
+  .modal-bg.open{display:flex;}
+  .modal{background:#fff; width:100%; max-width:640px; margin:0 auto; border-radius:16px 16px 0 0; padding:16px; max-height:85vh; overflow-y:auto;}
+  .modal h3{margin:0 0 10px; font-size:16px;}
+  .proj-item{display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--border);}
+  .proj-item .name{flex:1; font-weight:600;}
+  .hidden{display:none !important;}
+  .scan-box{border:2px dashed #bae6fd; background:#f0f9ff; border-radius:10px; padding:12px; text-align:center; margin-top:10px;}
+  .empty{color:var(--muted); text-align:center; padding:18px 0; font-size:13px;}
+  .filter-row{display:flex; gap:8px; margin-bottom:10px; align-items:center;}
+  .filter-row select{width:auto; flex:1;}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>🧾 Suivi de dépenses</h1>
+    <select id="projectSelect" title="Projet actif"></select>
+    <button class="iconbtn" id="btnManage" title="Gérer les projets">⚙️</button>
+  </div>
+</header>
+<nav>
+  <button data-tab="synthese" class="active">Synthèse</button>
+  <button data-tab="nouvelle">Nouvelle dépense</button>
+  <button data-tab="liste">Dépenses <span id="pendingCount"></span></button>
+</nav>
+<main>
+  <section id="tab-synthese">
+    <div class="stat-row">
+      <div class="stat"><div class="v" id="statTotal">—</div><div class="l">Total validé (EUR)</div></div>
+      <div class="stat"><div class="v" id="statPending">—</div><div class="l">En attente (EUR)</div></div>
+      <div class="stat"><div class="v" id="statCount">0</div><div class="l">Dépenses</div></div>
+    </div>
+    <div class="card" style="margin-top:12px;">
+      <h2>Par catégorie (validées)</h2>
+      <div id="catBars"><div class="empty">Aucune dépense validée</div></div>
+    </div>
+    <div class="card">
+      <h2>Par devise (validées)</h2>
+      <div id="curBars"><div class="empty">Aucune dépense validée</div></div>
+    </div>
+    <button class="btn btn-secondary" id="btnExport">📤 Exporter en CSV</button>
+    <button class="btn btn-secondary" id="btnBackup">💾 Sauvegarde complète (JSON)</button>
+    <button class="btn btn-secondary" id="btnRestore">📥 Restaurer une sauvegarde</button>
+    <input type="file" id="restoreInput" accept="application/json,.json" class="hidden" />
+    <div class="status-msg info" id="backupStatus"></div>
+  </section>
+
+  <section id="tab-nouvelle" class="hidden">
+    <div class="card">
+      <h2 id="formTitle">Ajouter une dépense</h2>
+      <div class="scan-box">
+        <div style="font-size:13px; margin-bottom:8px;">📷 Prendre une photo du ticket : les infos sont extraites automatiquement puis <b>à valider</b>.</div>
+        <input type="file" id="scanInput" accept="image/*" capture="environment" class="hidden" />
+        <button class="btn btn-scan" id="btnScan" style="margin-top:0;">Scanner un ticket</button>
+        <div class="status-msg info" id="scanStatus"></div>
+      </div>
+      <label for="fDate">Date</label>
+      <input type="date" id="fDate" />
+      <label for="fCategory">Catégorie</label>
+      <select id="fCategory"></select>
+      <div class="grid2">
+        <div>
+          <label for="fAmount">Montant (monnaie locale)</label>
+          <input type="number" id="fAmount" step="0.01" min="0" inputmode="decimal" placeholder="0,00" />
+        </div>
+        <div>
+          <label for="fCurrency">Devise</label>
+          <select id="fCurrency"></select>
+        </div>
+      </div>
+      <label for="fRate">Taux vers EUR (auto à la date choisie)</label>
+      <input type="number" id="fRate" step="0.0001" min="0" inputmode="decimal" placeholder="chargement…" />
+      <div class="eur-preview" id="eurPreview">0,00 €</div>
+      <label for="fNote">Note (optionnel)</label>
+      <textarea id="fNote" placeholder="ex : dîner, essence…"></textarea>
+      <button class="btn btn-primary" id="btnSave">Ajouter la dépense</button>
+      <button class="btn btn-secondary hidden" id="btnCancelEdit">Annuler la modification</button>
+    </div>
+  </section>
+
+  <section id="tab-liste" class="hidden">
+    <div class="filter-row">
+      <select id="filterProject"><option value="">Tous les projets</option></select>
+    </div>
+    <div class="card" id="expList" style="padding:6px 14px;"></div>
+  </section>
+</main>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h3>⚙️ Projets & catégories</h3>
+    <div id="projList"></div>
+    <div class="grid2" style="margin-top:10px;">
+      <input type="text" id="newProjName" placeholder="Nom du nouveau projet" />
+      <select id="newProjCur"></select>
+    </div>
+    <button class="btn btn-primary" id="btnAddProj">Créer le projet</button>
+    <div style="margin-top:14px;">
+      <h3>Catégories du projet actif</h3>
+      <div id="catEditor"></div>
+      <div class="grid2" style="margin-top:6px;">
+        <input type="text" id="newCatName" placeholder="Nouvelle catégorie" />
+        <button class="btn btn-secondary" id="btnAddCat" style="margin-top:0;">Ajouter</button>
+      </div>
+    </div>
+    <button class="btn btn-red btn-small" id="btnDeleteProj" style="margin-top:14px;">Supprimer le projet actif</button>
+    <button class="btn btn-gray btn-small" id="btnCloseModal" style="margin-top:14px;">Fermer</button>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const LS_KEY='suiviDepensesV1';
+const LS_RATES='suiviDepensesRatesV1';
+
+const CURRENCIES=[
+ {c:'EUR',s:'€',n:'Euro'},{c:'USD',s:'$',n:'Dollar US'},{c:'GBP',s:'£',n:'Livre sterling'},
+ {c:'CHF',s:'CHF',n:'Franc suisse'},{c:'JPY',s:'¥',n:'Yen'},{c:'CAD',s:'CA$',n:'Dollar canadien'},
+ {c:'AUD',s:'A$',n:'Dollar australien'},{c:'CNY',s:'¥',n:'Yuan'},{c:'SEK',s:'kr',n:'Couronne suédoise'},
+ {c:'NOK',s:'kr',n:'Couronne norvégienne'},{c:'DKK',s:'kr',n:'Couronne danoise'},{c:'PLN',s:'zł',n:'Zloty'},
+ {c:'CZK',s:'Kč',n:'Couronne tchèque'},{c:'HUF',s:'Ft',n:'Forint'},{c:'RON',s:'lei',n:'Leu roumain'},
+ {c:'BGN',s:'лв',n:'Lev'},{c:'TRY',s:'₺',n:'Livre turque'},{c:'INR',s:'₹',n:'Roupie indienne'},
+ {c:'BRL',s:'R$',n:'Real brésilien'},{c:'MXN',s:'MX$',n:'Peso mexicain'},{c:'ZAR',s:'R',n:'Rand'},
+ {c:'KRW',s:'₩',n:'Won'},{c:'SGD',s:'S$',n:'Dollar de Singapour'},{c:'HKD',s:'HK$',n:'Dollar HK'},
+ {c:'NZD',s:'NZ$',n:'Dollar NZ'},{c:'THB',s:'฿',n:'Baht'},{c:'AED',s:'AED',n:'Dirham EAU'},
+ {c:'MAD',s:'MAD',n:'Dirham Maroc'},{c:'TND',s:'TND',n:'Dinar Tunisie'},{c:'XOF',s:'CFA',n:'Franc CFA'}
+];
+const DEFAULT_CATS=['Transport','Hébergement','Restauration','Loisirs','Courses','Santé','Autre'];
+
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const eurFmt=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'});
+const numFmt=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+
+function defaultState(){
+  const p={id:uid(),name:'Mon projet',currency:'EUR',categories:DEFAULT_CATS.slice()};
+  return {projects:[p],expenses:[],activeProjectId:p.id};
+}
+function loadState(){
+  try{const raw=localStorage.getItem(LS_KEY); if(raw){const s=JSON.parse(raw); if(s&&s.projects&&s.projects.length) return s;}}catch(e){}
+  return defaultState();
+}
+let state=loadState();
+let rateCache={}; try{rateCache=JSON.parse(localStorage.getItem(LS_RATES)||'{}');}catch(e){}
+function save(){localStorage.setItem(LS_KEY,JSON.stringify(state));}
+function saveCache(){localStorage.setItem(LS_RATES,JSON.stringify(rateCache));}
+function activeProject(){return state.projects.find(p=>p.id===state.activeProjectId)||state.projects[0];}
+function saveCacheRates(){} // placeholder no-op
+
+/* ---------- Taux de change (API Frankfurter, gratuite) ---------- */
+async function fetchRate(cur,dateISO){
+  if(!cur||cur==='EUR') return 1;
+  const key=cur+'|'+dateISO;
+  if(rateCache[key]!=null) return rateCache[key];
+  const urls=['https://api.frankfurter.app/'+dateISO+'?from='+cur+'&to=EUR',
+              'https://api.frankfurter.app/latest?from='+cur+'&to=EUR'];
+  for(const u of urls){
+    try{
+      const r=await fetch(u); if(!r.ok) continue;
+      const j=await r.json();
+      const v=j&&j.rates&&j.rates.EUR;
+      if(typeof v==='number'&&v>0){rateCache[key]=v;saveCache();return v;}
+    }catch(e){}
+  }
+  return null;
+}
+
+/* ---------- OCR (Tesseract.js chargé à la demande) ---------- */
+let tesseractLoading=null;
+function loadTesseract(){
+  if(window.Tesseract) return Promise.resolve();
+  if(tesseractLoading) return tesseractLoading;
+  tesseractLoading=new Promise((resolve,reject)=>{
+    const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js';
+    s.onload=resolve;
+    s.onerror=()=>reject(new Error('CDN indisponible'));
+    document.head.appendChild(s);
+  });
+  return tesseractLoading;
+}
+function parseNum(s){
+  s=String(s).replace(/[ \u00A0]/g,'');
+  if(s.indexOf(',')>-1&&s.indexOf('.')>-1){ s=s.replace(/\./g,'').replace(',','.'); }
+  else if(s.indexOf(',')>-1){ s=s.replace(',','.'); }
+  return parseFloat(s);
+}
+function parseReceipt(text){
+  const res={date:null,amount:null,currency:null};
+  let m=text.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);
+  if(m){
+    let y=m[3]; if(y.length===2) y='20'+y;
+    const mo=+m[2], d=+m[1];
+    if(mo>=1&&mo<=12&&d>=1&&d<=31) res.date=y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  }
+  if(!res.date){ m=text.match(/(\d{4})-(\d{2})-(\d{2})/); if(m) res.date=m[0]; }
+  const curMap=[['€','EUR'],['EUR','EUR'],['CHF','CHF'],['£','GBP'],['GBP','GBP'],['USD','USD'],['$','USD'],
+    ['JPY','JPY'],['¥','JPY'],['zł','PLN'],['PLN','PLN'],['Kč','CZK'],['CZK','CZK'],['Ft','HUF'],['HUF','HUF'],
+    ['lei','RON'],['RON','RON'],['лв','BGN'],['BGN','BGN'],['₺','TRY'],['TRY','TRY'],['₹','INR'],['INR','INR'],
+    ['R$','BRL'],['BRL','BRL'],['MX$','MXN'],['MXN','MXN'],['kr','SEK'],['SEK','SEK'],['฿','THB'],['THB','THB'],
+    ['₩','KRW'],['KRW','KRW'],['CFA','XOF'],['XOF','XOF'],['AED','AED'],['MAD','MAD'],['TND','TND']];
+  for(const kv of curMap){ if(text.indexOf(kv[0])>-1){ res.currency=kv[1]; break; } }
+  const lines=text.split(/\r?\n/);
+  const totalLines=lines.filter(l=>/total|ttc|montant|net à payer|net a payer|a payer|amount due|balance/i.test(l));
+  const candidates=totalLines.length?totalLines:lines;
+  const numRe=/(\d{1,3}(?:[ \u00A0]\d{3})+[.,]\d{2}|\d+[.,]\d{2})/g;
+  let best=null, mm;
+  for(const l of candidates){ numRe.lastIndex=0; while((mm=numRe.exec(l))){ best=mm[1]; } }
+  if(best==null){
+    const re2=/(\d{1,3}(?:[ \u00A0]\d{3})+[.,]\d{2}|\d+[.,]\d{2}|\d{2,})/g; let max=0, am;
+    while((am=re2.exec(text))){ const v=parseNum(am[1]); if(v>max){max=v;best=am[1];} }
+  }
+  if(best!=null) res.amount=parseNum(best);
+  return res;
+}
+
+/* ---------- Rendu ---------- */
+const $=id=>document.getElementById(id);
+let editingId=null;
+
+function fillProjectSelects(){
+  const sel=$('projectSelect'); sel.innerHTML='';
+  state.projects.forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent=p.name; sel.appendChild(o); });
+  sel.value=state.activeProjectId;
+  const f=$('filterProject'); f.innerHTML='<option value="">Tous les projets</option>';
+  state.projects.forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent=p.name; f.appendChild(o); });
+  const nc=$('newProjCur'); nc.innerHTML='';
+  CURRENCIES.forEach(c=>{ const o=document.createElement('option'); o.value=c.c; o.textContent=c.c+' ('+c.s+')'; nc.appendChild(o); });
+}
+function fillCurrencySelect(){
+  const sel=$('fCurrency'); sel.innerHTML='';
+  CURRENCIES.forEach(c=>{ const o=document.createElement('option'); o.value=c.c; o.textContent=c.c+' — '+c.n; sel.appendChild(o); });
+  sel.value=activeProject().currency||'EUR';
+}
+function fillCategorySelect(){
+  const sel=$('fCategory'); sel.innerHTML='';
+  activeProject().categories.forEach(c=>{ const o=document.createElement('option'); o.value=c; o.textContent=c; sel.appendChild(o); });
+}
+function eurOf(e){ return (e.amount||0)*(e.rate||0); }
+
+function renderSummary(){
+  const valid=state.expenses.filter(e=>e.status==='validée');
+  const pend=state.expenses.filter(e=>e.status==='pending');
+  const tv=valid.reduce((s,e)=>s+eurOf(e),0);
+  const tp=pend.reduce((s,e)=>s+eurOf(e),0);
+  $('statTotal').textContent=eurFmt.format(tv);
+  $('statPending').textContent=eurFmt.format(tp);
+  $('statCount').textContent=state.expenses.length;
+  $('pendingCount').textContent=pend.length?('('+pend.length+')'):'';
+  // par catégorie
+  const byCat={}; valid.forEach(e=>{byCat[e.category]=(byCat[e.category]||0)+eurOf(e);});
+  const entries=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+  const max=entries.length?entries[0][1]:0;
+  $('catBars').innerHTML=entries.length?entries.map(en=>'<div class="bar-row"><div class="cat">'+esc(en[0])+'</div><div class="bar"><div class="fill" style="width:'+(max?Math.max(3,en[1]/max*100):0)+'%"></div></div><div class="val">'+eurFmt.format(en[1])+'</div></div>').join(''):'<div class="empty">Aucune dépense validée</div>';
+  // par devise
+  const byCur={}; valid.forEach(e=>{byCur[e.currency]=(byCur[e.currency]||0)+e.amount;});
+  const ce=Object.entries(byCur).sort((a,b)=>b[1]-a[1]);
+  $('curBars').innerHTML=ce.length?ce.map(en=>'<div class="bar-row"><div class="cat">'+esc(en[0])+'</div><div class="bar"><div class="fill" style="width:'+(ce[0][1]?Math.max(3,en[1]/ce[0][1]*100):0)+'%"></div></div><div class="val">'+numFmt.format(en[1])+' '+esc(en[0])+'</div></div>').join(''):'<div class="empty">Aucune dépense validée</div>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function renderList(){
+  const fp=$('filterProject').value;
+  const list=state.expenses.filter(e=>!fp||e.projectId===fp).slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt);
+  const el=$('expList');
+  if(!list.length){ el.innerHTML='<div class="empty">Aucune dépense</div>'; return; }
+  el.innerHTML=list.map(e=>{
+    const p=state.projects.find(pp=>pp.id===e.projectId);
+    return '<div class="exp">'+
+      '<div class="main"><div><span class="amt">'+numFmt.format(e.amount)+' '+esc(e.currency)+'</span> <span class="badge '+(e.status==='pending'?'badge-pending':'badge-valid')+'">'+(e.status==='pending'?'À VALIDER':'validée')+'</span></div>'+
+      '<div class="sub">'+esc(e.date)+' · '+esc(e.category)+' · '+(p?esc(p.name):'')+' → <b>'+eurFmt.format(eurOf(e))+'</b>'+(e.note?'<br>'+esc(e.note):'')+'</div></div>'+
+      '<div class="actions">'+
+      (e.status==='pending'?'<button class="btn btn-green btn-small" data-act="valid" data-id="'+e.id+'">✓ Valider</button>':'')+
+      '<button class="btn btn-gray btn-small" data-act="edit" data-id="'+e.id+'">✏️</button>'+
+      '<button class="btn btn-red btn-small" data-act="del" data-id="'+e.id+'">🗑</button>'+
+      '</div></div>';
+  }).join('');
+}
+
+function renderAll(){
+  fillProjectSelects(); fillCurrencySelect(); fillCategorySelect();
+  renderSummary(); renderList(); resetForm();
+}
+
+/* ---------- Formulaire ---------- */
+function resetForm(){
+  editingId=null;
+  $('formTitle').textContent='Ajouter une dépense';
+  $('btnSave').textContent='Ajouter la dépense';
+  $('btnCancelEdit').classList.add('hidden');
+  $('fDate').value=todayISO();
+  fillCategorySelect();
+  $('fCurrency').value=activeProject().currency||'EUR';
+  $('fAmount').value=''; $('fRate').value=''; $('fNote').value='';
+  updateEurPreview(); refreshRate();
+}
+function updateEurPreview(){
+  const a=parseFloat(String($('fAmount').value).replace(',','.'))||0;
+  const r=parseFloat(String($('fRate').value).replace(',','.'))||0;
+  $('eurPreview').textContent=eurFmt.format(a*r);
+}
+async function refreshRate(){
+  const cur=$('fCurrency').value, d=$('fDate').value||todayISO();
+  if(cur==='EUR'){ $('fRate').value='1'; updateEurPreview(); return; }
+  $('fRate').placeholder='chargement…';
+  const v=await fetchRate(cur,d);
+  if(v!=null){ $('fRate').value=v; }
+  else { $('fRate').value=''; $('fRate').placeholder='taux manuel requis (hors ligne)'; }
+  updateEurPreview();
+}
+function saveExpense(){
+  const amount=parseFloat(String($('fAmount').value).replace(',','.'));
+  if(!isFinite(amount)||amount<=0){ alert('Saisis un montant valide.'); return; }
+  const rate=parseFloat(String($('fRate').value).replace(',','.'));
+  if(!isFinite(rate)||rate<=0){ alert('Taux de conversion invalide (renseigne-le manuellement si besoin).'); return; }
+  const data={
+    projectId:state.activeProjectId,
+    date:$('fDate').value||todayISO(),
+    category:$('fCategory').value||'Autre',
+    amount:amount, currency:$('fCurrency').value, rate:rate,
+    note:$('fNote').value.trim(),
+    status: editingId? (state.expenses.find(e=>e.id===editingId)||{}).status||'validée' : 'validée',
+    createdAt: editingId? (state.expenses.find(e=>e.id===editingId)||{}).createdAt||Date.now() : Date.now()
+  };
+  if(editingId){
+    const i=state.expenses.findIndex(e=>e.id===editingId);
+    if(i>-1){ data.id=editingId; state.expenses[i]=data; }
+  } else {
+    data.id=uid(); state.expenses.push(data);
+  }
+  save(); renderAll(); switchTab('liste');
+}
+
+/* ---------- Onglets ---------- */
+function switchTab(name){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
+  ['synthese','nouvelle','liste'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==name));
+}
+
+/* ---------- Gestion des projets ---------- */
+function renderProjModal(){
+  $('projList').innerHTML=state.projects.map(p=>'<div class="proj-item"><span class="name">'+esc(p.name)+' <span style="color:var(--muted);font-weight:400;font-size:12px;">'+esc(p.currency)+'</span></span>'+(p.id===state.activeProjectId?'<span class="badge badge-valid">actif</span>':'<button class="btn btn-gray btn-small" data-proj="'+p.id+'">Définir actif</button>')+'</div>').join('');
+  const cats=activeProject().categories;
+  $('catEditor').innerHTML=cats.map(c=>'<span class="chip">'+esc(c)+'<span class="x" data-cat="'+esc(c)+'">✕</span></span>').join('')||'<div class="empty">Aucune catégorie</div>';
+}
+
+/* ---------- Export CSV ---------- */
+function exportCSV(){
+  const rows=[['date','projet','catégorie','montant','devise','taux','montant_EUR','note','statut']];
+  state.expenses.slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>{
+    const p=state.projects.find(pp=>pp.id===e.projectId);
+    rows.push([e.date,p?p.name:'',e.category,e.amount,e.currency,e.rate,eurOf(e).toFixed(2),e.note,e.status]);
+  });
+  const csv=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\n');
+  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='depenses_'+todayISO()+'.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---------- Sauvegarde / restauration JSON ---------- */
+function exportJSON(){
+  const blob=new Blob([JSON.stringify({app:'suivi-depenses',version:1,exportedAt:new Date().toISOString(),data:state},null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='suivi-depenses_backup_'+todayISO()+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  const st=$('backupStatus'); st.className='status-msg ok';
+  st.textContent='✓ Sauvegarde téléchargée. Dépose-la dans ton OneDrive pour la retrouver sur tes autres appareils.';
+}
+function importJSON(file){
+  const reader=new FileReader();
+  reader.onload=function(){
+    const st=$('backupStatus');
+    try{
+      const j=JSON.parse(reader.result);
+      const s=j&&j.data?j.data:j;
+      if(!s||!Array.isArray(s.projects)||!Array.isArray(s.expenses)) throw new Error('format');
+      if(!confirm('Remplacer les données actuelles par cette sauvegarde ('+s.expenses.length+' dépenses, '+s.projects.length+' projets) ?')) return;
+      state=s;
+      if(!state.activeProjectId||!state.projects.find(p=>p.id===state.activeProjectId)) state.activeProjectId=state.projects[0].id;
+      save(); renderAll();
+      st.className='status-msg ok'; st.textContent='✓ Sauvegarde restaurée : '+state.expenses.length+' dépenses, '+state.projects.length+' projets.';
+    }catch(e){
+      st.className='status-msg err'; st.textContent='Fichier invalide : ce n’est pas une sauvegarde de cette appli.';
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------- Scan ticket ---------- */
+async function handleScanFile(file){
+  const st=$('scanStatus');
+  st.className='status-msg info'; st.textContent='Analyse du ticket en cours… (chargement du moteur OCR)';
+  try{
+    await loadTesseract();
+    st.textContent='Analyse du ticket en cours…';
+    const res=await Tesseract.recognize(file,'fra+eng',{logger:m=>{ if(m.status==='recognizing text'&&typeof m.progress==='number'){ st.textContent='Analyse… '+Math.round(m.progress*100)+'%'; } }});
+    const text=res.data.text;
+    const parsed=parseReceipt(text);
+    const p=activeProject();
+    if(parsed.date) $('fDate').value=parsed.date;
+    if(parsed.amount!=null) $('fAmount').value=String(parsed.amount).replace('.',',');
+    if(parsed.currency) $('fCurrency').value=parsed.currency;
+    else $('fCurrency').value=p.currency||'EUR';
+    await refreshRate();
+    updateEurPreview();
+    // crée une dépense "en attente de validation"
+    const rate=parseFloat(String($('fRate').value).replace(',','.'))||0;
+    const amount=parseFloat(String($('fAmount').value).replace(',','.'))||0;
+    if(amount>0){
+      state.expenses.unshift({id:uid(),projectId:p.id,date:$('fDate').value,category:$('fCategory').value||'Autre',
+        amount:amount,currency:$('fCurrency').value,rate:rate,note:'(scan ticket — à vérifier)',status:'pending',createdAt:Date.now()});
+      save(); renderSummary(); renderList();
+      st.className='status-msg ok';
+      st.textContent='✓ Ticket détecté : '+(parsed.amount!=null?numFmt.format(parsed.amount)+' '+ (parsed.currency||''):'')+(parsed.date?' le '+parsed.date:'')+' — dépense en attente de validation dans l’onglet « Dépenses ».';
+      switchTab('liste');
+    } else {
+      st.className='status-msg err';
+      st.textContent='Montant non détecté sur le ticket. Vérifie la photo ou saisis la dépense manuellement (le formulaire est pré-rempli avec ce qui a été trouvé).';
+    }
+  }catch(err){
+    st.className='status-msg err';
+    st.textContent='OCR indisponible ici ('+(err&&err.message?err.message:'hors ligne')+'). Ouvre cette page sur ton téléphone avec Internet, ou saisis la dépense manuellement.';
+  }
+}
+
+/* ---------- Événements ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+$('projectSelect').addEventListener('change',e=>{state.activeProjectId=e.target.value; save(); renderAll();});
+$('btnManage').addEventListener('click',()=>{renderProjModal(); $('modalBg').classList.add('open');});
+$('btnCloseModal').addEventListener('click',()=>$('modalBg').classList.remove('open'));
+$('modalBg').addEventListener('click',e=>{ if(e.target===$('modalBg')) $('modalBg').classList.remove('open'); });
+$('btnAddProj').addEventListener('click',()=>{
+  const name=$('newProjName').value.trim(); if(!name){alert('Donne un nom au projet.');return;}
+  const p={id:uid(),name:name,currency:$('newProjCur').value,categories:DEFAULT_CATS.slice()};
+  state.projects.push(p); state.activeProjectId=p.id; save(); renderAll(); renderProjModal();
+});
+$('btnDeleteProj').addEventListener('click',()=>{
+  const p=activeProject();
+  if(state.projects.length<=1){alert('Il faut au moins un projet.');return;}
+  if(!confirm('Supprimer le projet « '+p.name+' » et ses dépenses ?'))return;
+  state.projects=state.projects.filter(x=>x.id!==p.id);
+  state.expenses=state.expenses.filter(e=>e.projectId!==p.id);
+  state.activeProjectId=state.projects[0].id; save(); renderAll(); renderProjModal();
+});
+$('projList').addEventListener('click',e=>{
+  const id=e.target.dataset&&e.target.dataset.proj; if(!id)return;
+  state.activeProjectId=id; save(); renderAll(); renderProjModal();
+});
+$('catEditor').addEventListener('click',e=>{
+  const c=e.target.dataset&&e.target.dataset.cat; if(!c)return;
+  const p=activeProject(); p.categories=p.categories.filter(x=>x!==c); save(); renderAll(); renderProjModal();
+});
+$('btnAddCat').addEventListener('click',()=>{
+  const v=$('newCatName').value.trim(); if(!v)return;
+  const p=activeProject(); if(!p.categories.includes(v)) p.categories.push(v);
+  $('newCatName').value=''; save(); renderAll(); renderProjModal();
+});
+$('btnScan').addEventListener('click',()=>$('scanInput').click());
+$('scanInput').addEventListener('change',e=>{ if(e.target.files&&e.target.files[0]) handleScanFile(e.target.files[0]); e.target.value=''; });
+$('fAmount').addEventListener('input',updateEurPreview);
+$('fRate').addEventListener('input',updateEurPreview);
+$('fCurrency').addEventListener('change',refreshRate);
+$('fDate').addEventListener('change',refreshRate);
+$('btnSave').addEventListener('click',saveExpense);
+$('btnCancelEdit').addEventListener('click',()=>{resetForm();});
+$('filterProject').addEventListener('change',renderList);
+$('btnExport').addEventListener('click',exportCSV);
+$('btnBackup').addEventListener('click',exportJSON);
+$('btnRestore').addEventListener('click',()=>$('restoreInput').click());
+$('restoreInput').addEventListener('change',e=>{ if(e.target.files&&e.target.files[0]) importJSON(e.target.files[0]); e.target.value=''; });
+$('expList').addEventListener('click',e=>{
+  const btn=e.target.closest('button'); if(!btn)return;
+  const id=btn.dataset.id, act=btn.dataset.act;
+  const i=state.expenses.findIndex(x=>x.id===id); if(i<0)return;
+  if(act==='del'){ if(confirm('Supprimer cette dépense ?')){ state.expenses.splice(i,1); save(); renderAll(); } }
+  else if(act==='valid'){ state.expenses[i].status='validée'; save(); renderAll(); }
+  else if(act==='edit'){
+    const ex=state.expenses[i]; editingId=id;
+    state.activeProjectId=ex.projectId; save();
+    $('formTitle').textContent='Modifier la dépense';
+    $('btnSave').textContent='Enregistrer';
+    $('btnCancelEdit').classList.remove('hidden');
+    $('fDate').value=ex.date; fillCategorySelect();
+    try{$('fCategory').value=ex.category;}catch(err){}
+    $('fAmount').value=String(ex.amount).replace('.',',');
+    $('fCurrency').value=ex.currency; $('fRate').value=ex.rate; $('fNote').value=ex.note;
+    updateEurPreview(); switchTab('nouvelle');
+  }
+});
+
+renderAll();
+})();
+</script>
+</body>
+</html>
