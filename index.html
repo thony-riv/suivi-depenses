@@ -262,13 +262,16 @@ function loadTesseract(){
   return tesseractLoading;
 }
 function parseNum(s){
-  s=String(s).replace(/[ \u00A0\u202F]/g,'');
+  s=String(s).replace(/\s/g,'');
   if(s.indexOf(',')>-1&&s.indexOf('.')>-1){ s=s.replace(/\./g,'').replace(',','.'); }
   else if(s.indexOf(',')>-1){ s=s.replace(',','.'); }
   return parseFloat(s);
 }
 function parseReceipt(text){
   const res={date:null,amount:null,currency:null};
+  // Normalise les caractères invisibles ou exotiques : espaces insécables, espaces fines,
+  // tabulations (mais pas les sauts de ligne) et virgules arabes ou typographiques.
+  text=String(text).replace(/[^\S\r\n]+/g,' ').replace(/[‚﹐،٫]/g,',').replace(/[．]/g,'.');
   let m=text.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);
   if(m){
     let y=m[3]; if(y.length===2) y='20'+y;
@@ -555,7 +558,7 @@ async function handleScanFile(file){
       switchTab('liste');
     } else {
       st.className='status-msg err';
-      st.textContent='Montant non détecté sur le ticket. Vérifie la photo ou saisis la dépense manuellement (le formulaire est pré-rempli avec ce qui a été trouvé).';
+      st.textContent='Montant non détecté. Analyse : '+(parsed.date?('date '+parsed.date):'date absente')+', '+(parsed.currency?('devise '+parsed.currency):'devise absente')+', montant absent. Vérifie le texte OCR ci-dessus ou saisis la dépense manuellement.';
     }
   }catch(err){
     st.className='status-msg err';
